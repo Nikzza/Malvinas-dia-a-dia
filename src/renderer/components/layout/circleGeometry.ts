@@ -17,7 +17,6 @@ export function buildCirclePoints(start: PointPct, end: PointPct, width: number,
 
   if (diameter < 4) return [];
 
-  // Build in pixels so non-square viewports still produce a circle, then store percentages.
   const radius = diameter / 2;
   const centerX = startX + directionX * radius;
   const centerY = startY + directionY * radius;
