@@ -8,6 +8,7 @@ const tar = require("tar");
 const { app } = require("electron");
 
 app.disableHardwareAcceleration();
+app.getAppPath = () => path.resolve(__dirname, "..");
 
 async function run() {
   const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "malvinas-backup-test-"));
@@ -164,7 +165,7 @@ async function run() {
   assert.deepEqual(importedImages.map((image) => image.orden), [0, 1]);
   assert.equal(importedImages.every((image) => fs.existsSync(resolveStoredResourcePath(image.ruta_imagen_local))), true);
 
-  // A package from the previous version has no custom-title column.
+  // Un paquete de la version anterior no tiene la columna de titulo personalizado.
   const legacyStage = path.join(testRoot, "legacy-package");
   fs.mkdirSync(legacyStage);
   await tar.x({ file: packagePath, cwd: legacyStage });
@@ -188,7 +189,26 @@ async function run() {
   assert.equal(dayRepository.list(legacyProfile.id)[0].tituloDestacado, null);
   assert.equal(dayRepository.list(legacyProfile.id)[0].etiquetaFecha, "2 de abril");
   assert.equal(db.pragma("integrity_check", { simple: true }), "ok");
-  console.log("Profile backup, featured titles, migration and legacy import checks passed.");
+  const { prepareUpgradeBackup, recordApplicationVersion } = require("../dist-electron/db/services/upgradeBackupService.js");
+  const beforeUpgrade = await prepareUpgradeBackup("1.0.0");
+  assert.ok(beforeUpgrade.startsWith(path.join(documentsDirectory, "BackupMapaEventos")));
+  assert.ok(fs.existsSync(beforeUpgrade));
+  const beforeRestoreCount = profileRepository.list().length;
+  const restoredUpgrade = await importProfilesBackup(beforeUpgrade);
+  assert.equal(restoredUpgrade.importedCount, beforeRestoreCount);
+  await recordApplicationVersion("1.0.0");
+  assert.equal(await prepareUpgradeBackup("1.0.0"), null);
+  const nextBackup = await prepareUpgradeBackup("1.1.0");
+  assert.notEqual(nextBackup, beforeUpgrade);
+  assert.ok(fs.existsSync(nextBackup));
+  await assert.rejects(prepareUpgradeBackup("0.9.0"), /version/);
+  const resourceToHide = resolveStoredResourcePath(videoPath);
+  fs.renameSync(resourceToHide, `${resourceToHide}.test-hidden`);
+  await assert.rejects(prepareUpgradeBackup("1.2.0"), /respaldo previo/);
+  fs.renameSync(`${resourceToHide}.test-hidden`, resourceToHide);
+  const versionRecord = JSON.parse(fs.readFileSync(path.join(documentsDirectory, "MapaMalvinas_Data", "application-version.json")));
+  assert.equal(versionRecord.version, "1.0.0");
+  console.log("Profile backup, migration, legacy import and automatic upgrade backup checks passed.");
   db.close();
   fs.rmSync(testRoot, { recursive: true, force: true });
   app.quit();

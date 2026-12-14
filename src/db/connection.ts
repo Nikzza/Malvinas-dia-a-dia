@@ -22,7 +22,7 @@ function ensureDataDirectories() {
 }
 
 function loadMigrationSql() {
-  const migrationPath = path.join(process.cwd(), "src", "db", "migrations", "001_init.sql");
+  const migrationPath = path.join(app.getAppPath(), "src", "db", "migrations", "001_init.sql");
   return fs.readFileSync(migrationPath, "utf-8");
 }
 

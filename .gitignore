@@ -8,3 +8,5 @@ coverage/
 Thumbs.db
 MapaMalvinas_Data/
 *.mape
+release/
+BackupMapaEventos/

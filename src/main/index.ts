@@ -28,6 +28,7 @@ import {
   toManagedRelativePath
 } from "../db/services/managedAssetService";
 import { exportProfilesBackup, importProfilesBackup } from "../db/services/profileBackupService";
+import { prepareUpgradeBackup, recordApplicationVersion } from "../db/services/upgradeBackupService";
 import type { MalvinasProfile } from "../shared/types/profile";
 import type {
   CreateMapLabelPayload,
@@ -838,6 +839,7 @@ function registerIpcHandlers() {
 
 async function bootstrap() {
   await app.whenReady();
+  await prepareUpgradeBackup(app.getVersion());
   initDatabase();
   registerManagedMediaProtocol();
   const migrationResult = await migrateLegacyResources();
@@ -849,6 +851,7 @@ async function bootstrap() {
   }
 
   registerIpcHandlers();
+  await recordApplicationVersion(app.getVersion());
   createMainWindow();
 
   app.on("activate", () => {
@@ -864,7 +867,19 @@ app.on("window-all-closed", () => {
   }
 });
 
-bootstrap().catch((error) => {
-  console.error("Error al iniciar la aplicacion:", error);
+// Mantener los ajustes y las claves locales en el mismo perfil de usuario de Windows entre versiones.
+app.setPath("userData", path.join(app.getPath("appData"), "mapa-malvinas"));
+if (!app.requestSingleInstanceLock()) {
   app.quit();
-});
+} else {
+  app.on("second-instance", () => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  bootstrap().catch((error) => {
+    console.error("Error al iniciar la aplicacion:", error);
+    dialog.showErrorBox("No se pudo iniciar Mapa de Eventos", error instanceof Error ? error.message : String(error));
+    app.quit();
+  });
+}

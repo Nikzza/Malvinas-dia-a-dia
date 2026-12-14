@@ -1,4 +1,4 @@
-import { BrowserWindow } from "electron";
+import { app, BrowserWindow } from "electron";
 import path from "node:path";
 
 export function createMainWindow() {
@@ -17,16 +17,25 @@ export function createMainWindow() {
     }
   });
 
-  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  window.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.key !== "F11") return;
+
+    // Evitar que el menu de Electron vuelva a alternar el modo con la misma tecla.
+    event.preventDefault();
+    if (!input.isAutoRepeat) window.setFullScreen(!window.isFullScreen());
+  });
+
+  const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL;
 
   if (devServerUrl) {
     void window.loadURL(devServerUrl);
   } else {
-    void window.loadFile(path.join(process.cwd(), "dist", "renderer", "index.html"));
+    void window.loadFile(path.join(app.getAppPath(), "dist", "renderer", "index.html"));
   }
 
   window.once("ready-to-show", () => {
     window.maximize();
+    window.setFullScreen(true);
     window.show();
   });
 

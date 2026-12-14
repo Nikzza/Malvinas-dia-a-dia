@@ -1,6 +1,7 @@
 # Mapa de Eventos Malvinas
 
-Aplicacion interactiva offline para el Museo Malvinas Argentinas de San Carlos de Bariloche.
+Aplicacion interactiva de escritorio para el Museo Malvinas Argentinas de San Carlos de Bariloche.
+Los perfiles y contenidos se guardan localmente; el mapa satelital necesita Internet para descargar vistas no almacenadas en cache.
 
 El proyecto esta pensado para funcionar como una experiencia de pantalla tactil con dos modos conectados entre si:
 
@@ -17,7 +18,14 @@ Todo lo que se modifica en `Modo edicion` queda guardado en SQLite y se refleja 
 - `SQLite` con `better-sqlite3`
 - `Vite`
 
-## Requisitos
+## Instalador para el museo
+
+Generar el instalador completo de Windows x64 con `npm run package`.
+La version 1.0.1 produce `release/Mapa-Eventos-Setup-1.0.1.exe`.
+El equipo del museo no necesita Node.js, npm ni Git.
+Ver [instalacion, actualizaciones y respaldos](docs/INSTALACION.md).
+
+## Requisitos de desarrollo
 
 Instalar en Windows:
 
@@ -154,4 +162,4 @@ public/
 
 ## Estado
 
-Proyecto en desarrollo activo.
+Proyecto finalizado en version 1.0.1.

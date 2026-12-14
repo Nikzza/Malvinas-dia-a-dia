@@ -1,0 +1,37 @@
+appId: ar.museomalvinas.mapaeventos
+productName: Mapa de Eventos
+directories:
+  output: release
+files:
+  - dist/renderer/**/*
+  - dist-electron/**/*
+  - src/db/migrations/*.sql
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+npmRebuild: true
+electronLanguages:
+  - es
+  - en-US
+  - pt-BR
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Mapa-Eventos-Setup-${version}.${ext}
+  executableName: Mapa de Eventos
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Mapa de Eventos
+  uninstallDisplayName: Mapa de Eventos
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerLanguages:
+    - es_ES

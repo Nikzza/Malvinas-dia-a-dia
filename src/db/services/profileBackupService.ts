@@ -81,7 +81,7 @@ function getReferencedResources(db: Database.Database) {
   collect(`SELECT ruta_recurso_local AS stored_path FROM eventos WHERE id_dia IN (${profileDays})`);
   collect(`SELECT ruta_icono_local AS stored_path FROM iconos_dia WHERE id_dia IN (${profileDays})`);
   collect(`SELECT ruta_imagen_local AS stored_path FROM iconos_mapa WHERE id_dia IN (${profileDays})`);
-  collect(`
+  if (tableExists(db, "imagenes_iconos_mapa")) collect(`
     SELECT imagenes_iconos_mapa.ruta_imagen_local AS stored_path
     FROM imagenes_iconos_mapa
     INNER JOIN iconos_mapa ON iconos_mapa.id = imagenes_iconos_mapa.id_colocacion_icono
@@ -159,9 +159,9 @@ async function replaceFileAtomically(temporaryPath: string, destinationPath: str
   }
 }
 
-export async function exportProfilesBackup(destinationPath: string, applicationVersion: string) {
-  const db = getDatabase();
-  const profileCount = profileRepository.list().length;
+export async function exportProfilesBackup(destinationPath: string, applicationVersion: string, sourceDb?: Database.Database) {
+  const db = sourceDb ?? getDatabase();
+  const profileCount = (db.prepare("SELECT COUNT(*) AS count FROM perfiles").get() as { count: number }).count;
 
   if (!profileCount) {
     throw new Error("No hay perfiles para exportar.");
@@ -176,14 +176,23 @@ export async function exportProfilesBackup(destinationPath: string, applicationV
     await fs.promises.mkdir(path.join(stageDirectory, "assets"), { recursive: true });
     await db.backup(snapshotPath);
 
-    const resourcePaths = await copyReferencedResources(stageDirectory, getReferencedResources(db));
+    const snapshotDb = new Database(snapshotPath, { readonly: true, fileMustExist: true });
+    let referencedResources: string[];
+    let snapshotProfileCount: number;
+    try {
+      referencedResources = getReferencedResources(snapshotDb);
+      snapshotProfileCount = (snapshotDb.prepare("SELECT COUNT(*) AS count FROM perfiles").get() as { count: number }).count;
+    } finally {
+      snapshotDb.close();
+    }
+    const resourcePaths = await copyReferencedResources(stageDirectory, referencedResources);
     const files = await createFileManifest(stageDirectory, [BACKUP_DATABASE_PATH, ...resourcePaths]);
     const manifest: BackupManifest = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       createdAt: new Date().toISOString(),
       applicationVersion,
-      profileCount,
+      profileCount: snapshotProfileCount,
       files
     };
 
@@ -204,7 +213,7 @@ export async function exportProfilesBackup(destinationPath: string, applicationV
     );
     await replaceFileAtomically(temporaryDestinationPath, destinationPath);
 
-    return { profileCount, destinationPath };
+    return { profileCount: snapshotProfileCount, destinationPath };
   } finally {
     await fs.promises.unlink(temporaryDestinationPath).catch(() => undefined);
     await fs.promises.rm(stageDirectory, { recursive: true, force: true });
